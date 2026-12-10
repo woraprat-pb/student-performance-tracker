@@ -9,7 +9,7 @@
 | รายการ | ลิงก์ / ข้อมูล |
 |---|---|
 | 🌐 Demo | `https://<your-app>.vercel.app` (ใส่หลัง deploy) |
-| 💻 Source code | `https://github.com/<username>/student-performance-tracker` |
+| 💻 Source code | `https://github.com/woraprat-pb/student-performance-tracker` |
 | 👩‍🏫 บัญชีอาจารย์ | `teacher@demo.com` / `Teacher123!` |
 | 👨‍🎓 บัญชีนักศึกษา | `student@demo.com` / `Student123!` |
 
