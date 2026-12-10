@@ -18,9 +18,53 @@
 | Phase | งาน | สถานะ |
 |---|---|---|
 | 0 | สร้างโปรเจกต์ + dependencies | ✅ เสร็จ |
-| 1 | Database schema + migration + seed | ✅ เสร็จ |
-| 2 | หน้าล็อกอิน + แยก role + deploy ครั้งแรก | ⏳ (ตั้งค่า Better Auth แล้ว เหลือหน้า UI) |
-| 3–8 | ฟีเจอร์อาจารย์ / นักศึกษา / ให้คะแนน / Dashboard / ทดสอบ / deploy | ⬜ |
+| 1 | Database schema + migration + seed | ✅ เสร็จ (รันบน Supabase จริงแล้ว) |
+| 2 | หน้าล็อกอิน + แยก role + deploy ครั้งแรก | ⏳ **ทำต่อรอบหน้า** (Better Auth ตั้งค่าแล้ว เหลือหน้า UI + deploy) |
+| 3 | อาจารย์จัดการงาน | ⬜ |
+| 4 | นักศึกษาส่งงาน + อัปโหลดไฟล์ | ⬜ |
+| 5 | ให้คะแนน + โน้ต | ⬜ |
+| 6 | Dashboard | ⬜ |
+| 7 | ทดสอบ + เก็บงาน | ⬜ |
+| 8 | Deploy จริง + ส่งงานขึ้น Drive | ⬜ |
+
+### 📝 บันทึกการทำงาน
+
+#### 11 ธ.ค. 2569: Phase 0–1
+
+**เขียนโค้ด**
+- สร้างโปรเจกต์ Next.js 16 + TypeScript + Tailwind v4 ใช้ฟอนต์ไทย IBM Plex Sans Thai จาก npm (ไม่ต้องโหลดจาก Google ตอน build)
+- เขียน Prisma schema ครบ 9 ตาราง ได้แก่ `user`, `session`, `account`, `verification` (ของ Better Auth) และ `course`, `enrollment`, `assignment`, `submission`, `note` (ของระบบ) พร้อม migration `init`
+- เขียน seed ที่รันซ้ำได้: บัญชีอาจารย์ 1 + นักศึกษา 1, วิชา CS201, งาน 8 ชิ้นครอบคลุมทุกสถานะ และโน้ตทั้งสองฝั่ง 5 ข้อความ
+- ตั้งค่า Better Auth แบบ email/password ปิดการสมัครเอง และเพิ่ม `role`/`studentCode`/`yearLevel`/`major` เป็น field ที่ผู้ใช้แก้เองไม่ได้
+- เขียนตัวช่วยตรวจสิทธิ์ `src/lib/permissions.ts`: `getCurrentUser`, `requireRole`, `assertTeacherOfCourse`, `assertEnrolled`
+- เขียน logic `status.ts` (สถานะการส่ง/การสอบ), `grade.ts` (เปอร์เซ็นต์และเกรด) และ `date.ts` (เวลาไทย) พร้อม unit test 23 ข้อ
+- เพิ่ม `AGENTS.md` / `CLAUDE.md` เป็นกฎสำหรับ AI ที่ช่วยเขียนโค้ดต่อ
+
+**ผลการทดสอบ** (บน PostgreSQL 16)
+- `npm test` ผ่าน 23/23 · `npm run lint` ผ่าน · `npm run build` ผ่าน
+- `prisma migrate dev` + `prisma db seed` ผ่าน และรัน seed ซ้ำได้โดยไม่ error
+- ทดสอบผ่าน API: ล็อกอินนักศึกษา/อาจารย์ได้ (200), รหัสผิดได้ 401, สมัครบัญชีเองถูกปฏิเสธ (`EMAIL_PASSWORD_SIGN_UP_DISABLED`), session ส่ง `role` และ `yearLevel` กลับมาถูกต้อง
+
+**ตั้งค่าบนเครื่อง + Cloud**
+- สร้าง Supabase project `student-performance-tracker` (region Singapore) แล้วใส่ `DATABASE_URL` / `DIRECT_URL` จากแท็บ **Connect → ORM → Prisma**
+- รัน `prisma migrate deploy` และ `prisma db seed` บน Supabase สำเร็จ
+- เปิด `npm run dev` ที่ http://localhost:3000 ได้
+- Push ขึ้น GitHub `woraprat-pb/student-performance-tracker`
+
+**ปัญหาที่เจอและวิธีแก้**
+| ปัญหา | วิธีแก้ |
+|---|---|
+| `npm i prisma` ได้ Prisma 8 (RC) ที่ config ต่างจากเดิม | ล็อกเวอร์ชันเป็น `prisma@6` และ `@prisma/client@6` |
+| Auth.js ไม่แนะนำให้ใช้กับโปรเจกต์ใหม่แล้ว (ทีมย้ายไปดูแล Better Auth) | เปลี่ยนมาใช้ Better Auth |
+| `vitest` ติดตั้งไม่ได้เพราะ `@types/node@20` ชนกับ peer dependency | อัปเป็น `@types/node@^22` |
+| `.gitignore` เดิม (`.env*`) บล็อก `.env.example` ไปด้วย | เพิ่มบรรทัด `!.env.example` |
+| `git push` ได้ 403 *Permission denied to <บัญชีอื่น>* | Windows จำบัญชี GitHub เก่าไว้ ลบด้วย `cmdkey /delete:git:https://github.com` แล้ว push ใหม่ |
+
+**ข้อควรรู้สำหรับ Phase ถัดไป**
+- Next.js 16 เปลี่ยนชื่อ `middleware.ts` เป็น **`proxy.ts`** แล้ว
+- ยังไม่ได้ติดตั้ง shadcn/ui ให้รัน `npx shadcn@latest init` ตอนเริ่ม Phase 2
+- Supabase เปลี่ยนชื่อ key เป็น **publishable key** / **secret key** (เดิมชื่อ anon / service_role) ต้องแก้ชื่อตัวแปรใน `.env` ตอน Phase 4
+- หลัง setup เสร็จ ควร reset รหัสผ่าน database ใน Supabase แล้วอัปเดต `.env`
 
 ---
 
@@ -507,18 +551,23 @@ git init && git add . && git commit -m "chore: init project"
 1. **สร้างโปรเจกต์บน Supabase**
    - เลือก region **Southeast Asia (Singapore)** จะได้ latency ต่ำ
    - จดรหัสผ่านฐานข้อมูลไว้
-2. **คัดลอก Connection String:** ไปที่ Supabase → Project → **Connect** แล้วเอามา 2 ค่า
+2. **คัดลอก Connection String:** ไปที่ Supabase → Project → **Connect** → แท็บ **ORM** → เลือก **Prisma** (ไม่ต้องทำตามขั้นตอนในแท็บ Framework) แล้วเอามา 2 ค่า
    - **Transaction pooler** (port `6543`) ใช้เป็น `DATABASE_URL` และต่อท้ายด้วย `?pgbouncer=true&connection_limit=1`
+   - เปลี่ยน `[YOUR-PASSWORD]` เป็นรหัสผ่านจริง **รวมถึงลบวงเล็บ `[ ]` ออก** (ถ้ารหัสมีอักขระพิเศษ `@ # / ? %` ให้ reset เป็นรหัสที่มีแค่ตัวอักษรกับตัวเลข)
    - **Direct / Session** (port `5432`) ใช้เป็น `DIRECT_URL`
 3. **สร้างไฟล์ `.env`** (ใส่ไว้ใน `.gitignore`) และ `.env.example` (ไม่มีค่าจริง ใช้ commit ขึ้น repo)
    ```env
    DATABASE_URL="postgresql://postgres.[ref]:[password]@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=1"
    DIRECT_URL="postgresql://postgres.[ref]:[password]@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
-   BETTER_AUTH_SECRET="สร้างด้วย: openssl rand -base64 32"
+   BETTER_AUTH_SECRET="ข้อความสุ่มอย่างน้อย 32 ตัวอักษร (สร้างด้วยคำสั่งด้านล่าง)"
    BETTER_AUTH_URL="http://localhost:3000"
    NEXT_PUBLIC_SUPABASE_URL="https://[ref].supabase.co"
    NEXT_PUBLIC_SUPABASE_ANON_KEY="..."
    SUPABASE_SERVICE_ROLE_KEY="...ห้ามขึ้น client และห้าม commit..."
+   ```
+   สร้าง secret (ใช้ได้ทั้ง Windows และ Mac):
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
    ```
 4. **เขียน schema** ตามข้อ 4.2 แล้วรัน
    ```bash
@@ -730,7 +779,7 @@ git init && git add . && git commit -m "chore: init project"
 git clone https://github.com/<username>/student-performance-tracker.git
 cd student-performance-tracker
 npm install
-cp .env.example .env          # แล้วใส่ค่าจริง
+cp .env.example .env          # Windows (cmd) ใช้: copy .env.example .env  แล้วใส่ค่าจริง
 npx prisma migrate dev
 npx prisma db seed
 npm run dev                   # http://localhost:3000
