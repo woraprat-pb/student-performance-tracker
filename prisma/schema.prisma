@@ -1,0 +1,178 @@
+// Student Performance Tracker: Prisma schema (Prisma 6)
+// ตาราง User / Session / Account / Verification ใช้โดย Better Auth
+// ตารางที่เหลือ (Course, Enrollment, Assignment, Submission, Note) เป็นของระบบเรา
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // pooled connection (Supabase port 6543)
+  directUrl = env("DIRECT_URL")   // direct connection (port 5432) สำหรับ migrate
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+}
+
+enum AssignmentType {
+  HOMEWORK
+  QUIZ
+  MIDTERM
+  FINAL
+  PROJECT
+}
+
+// ───────────────────────── Better Auth ─────────────────────────
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // ฟิลด์เพิ่มเติมของระบบ (ประกาศใน user.additionalFields ของ Better Auth ด้วย)
+  role        Role    @default(STUDENT)
+  studentCode String? @unique
+  yearLevel   Int?
+  major       String?
+
+  sessions        Session[]
+  accounts        Account[]
+  teachingCourses Course[]     @relation("CourseTeacher")
+  enrollments     Enrollment[]
+  submissions     Submission[]
+  notesWritten    Note[]       @relation("NoteAuthor")
+  notesAbout      Note[]       @relation("NoteStudent")
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String? // รหัสผ่านที่แฮชแล้ว (providerId = "credential")
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ───────────────────────── ระบบติดตามผลการเรียน ─────────────────────────
+
+model Course {
+  id          String       @id @default(cuid())
+  code        String       @unique
+  name        String
+  semester    String
+  teacherId   String
+  teacher     User         @relation("CourseTeacher", fields: [teacherId], references: [id])
+  enrollments Enrollment[]
+  assignments Assignment[]
+
+  @@map("course")
+}
+
+model Enrollment {
+  courseId  String
+  studentId String
+  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student   User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, studentId])
+  @@map("enrollment")
+}
+
+model Assignment {
+  id                 String         @id @default(cuid())
+  courseId           String
+  course             Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title              String
+  description        String?
+  type               AssignmentType @default(HOMEWORK)
+  requiresSubmission Boolean        @default(true) // การสอบในห้อง = false
+  dueDate            DateTime
+  maxScore           Float
+  weight             Float          @default(0) // % ของเกรดรวม (ทุกงานเป็น 0 = ไม่ถ่วงน้ำหนัก)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  submissions        Submission[]
+  notes              Note[]
+
+  @@index([courseId, dueDate])
+  @@map("assignment")
+}
+
+model Submission {
+  id           String     @id @default(cuid())
+  assignmentId String
+  studentId    String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student      User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  textAnswer   String?
+  filePath     String? // path ใน Supabase Storage
+  fileName     String?
+  submittedAt  DateTime? // null = ยังไม่ส่ง หรือเป็นการสอบที่อาจารย์กรอกคะแนนเอง
+  score        Float? // null = ยังไม่ให้คะแนน
+  gradedAt     DateTime?
+
+  @@unique([assignmentId, studentId]) // 1 คนต่อ 1 งาน (ส่งใหม่ = update)
+  @@map("submission")
+}
+
+model Note {
+  id           String     @id @default(cuid())
+  assignmentId String
+  studentId    String // โน้ตนี้เกี่ยวกับนักศึกษาคนไหน
+  authorId     String // ใครเขียน (นักศึกษาเอง หรืออาจารย์)
+  content      String
+  createdAt    DateTime   @default(now())
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student      User       @relation("NoteStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  author       User       @relation("NoteAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([assignmentId, studentId, createdAt])
+  @@map("note")
+}
