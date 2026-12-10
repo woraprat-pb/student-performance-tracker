@@ -8,7 +8,7 @@
 
 | รายการ | ลิงก์ / ข้อมูล |
 |---|---|
-| 🌐 Demo | `https://<your-app>.vercel.app` (ใส่หลัง deploy) |
+| 🌐 Demo | https://student-performance-tracker-five.vercel.app |
 | 💻 Source code | `https://github.com/woraprat-pb/student-performance-tracker` |
 | 👩‍🏫 บัญชีอาจารย์ | `teacher@demo.com` / `Teacher123!` |
 | 👨‍🎓 บัญชีนักศึกษา | `student@demo.com` / `Student123!` |
@@ -19,8 +19,8 @@
 |---|---|---|
 | 0 | สร้างโปรเจกต์ + dependencies | ✅ เสร็จ |
 | 1 | Database schema + migration + seed | ✅ เสร็จ (รันบน Supabase จริงแล้ว) |
-| 2 | หน้าล็อกอิน + แยก role + deploy ครั้งแรก | ✅ โค้ดเสร็จ · ⏳ **เหลือ deploy ขึ้น Vercel** (ข้อ 9.2) |
-| 3 | อาจารย์จัดการงาน | ⬜ |
+| 2 | หน้าล็อกอิน + แยก role + deploy ครั้งแรก | ✅ เสร็จ (ขึ้น Vercel แล้ว) |
+| 3 | อาจารย์จัดการงาน | ⏳ **ทำต่อรอบหน้า** |
 | 4 | นักศึกษาส่งงาน + อัปโหลดไฟล์ | ⬜ |
 | 5 | ให้คะแนน + โน้ต | ⬜ |
 | 6 | Dashboard | ⬜ |
@@ -48,11 +48,28 @@
 - นักศึกษาเปิด `/teacher` จะถูกส่งไป `/student` (และกลับกัน) · cookie ปลอมจะถูกส่งไป `/login`
 - ตัวเลขใน dashboard ตรงกับ seed: ส่งแล้ว 2 · ส่งช้า 1 · ไม่ส่ง 1 · รอส่ง 1 · สอบมีคะแนน 2 · **74.44% = B** · อาจารย์เห็นรอให้คะแนน 1 ชิ้น
 
+**Deploy ขึ้น Vercel**
+- สร้างโปรเจกต์ Vercel (แผน Hobby) เชื่อมกับ GitHub `woraprat-pb/student-performance-tracker` branch `main` ทุกครั้งที่ push จะ deploy ใหม่อัตโนมัติ
+- ตั้ง Environment Variables 4 ตัว: `DATABASE_URL`, `DIRECT_URL`, `BETTER_AUTH_SECRET` (ค่าใหม่ ไม่ใช่ค่าเดียวกับ dev), `BETTER_AUTH_URL`
+- ไม่ได้กด Add ใน Optional Integrations (Prisma Postgres / Supabase) เพราะใช้ Supabase ที่มีอยู่แล้ว
+- ทดสอบบน production: ล็อกอินได้ทั้ง 2 role และตัวเลขใน dashboard ตรงกับ seed
+
 **ปัญหาที่เจอและวิธีแก้**
 | ปัญหา | วิธีแก้ |
 |---|---|
+| ชื่อ `student-performance-tracker.vercel.app` มีคนใช้แล้ว Vercel เลยให้ URL เป็น `...-five.vercel.app` ทำให้ไม่ตรงกับ `BETTER_AUTH_URL` และล็อกอินไม่ได้ | แก้ `BETTER_AUTH_URL` ให้ตรงกับ URL จริง แล้วกด **Redeploy** (ค่า env ใหม่ใช้ได้กับการ deploy ครั้งถัดไปเท่านั้น) |
+| วาง env ทั้งไฟล์แล้วได้ `BETTER_AUTH_SECRET=change-me...` และ `BETTER_AUTH_URL=http://localhost:3000` ติดมา | กดรูปตาเพื่อเช็กค่าทุกตัวก่อน deploy |
+| เว็บช้า | Vercel ตั้ง Function Region เริ่มต้นไว้ที่สหรัฐฯ แต่ DB อยู่สิงคโปร์ แก้ที่ Settings → Functions → **Function Region = Singapore (sin1)** แล้ว Redeploy |
 | Next.js 16 เปิด `cacheComponents` ไว้ตั้งแต่ต้น การอ่าน session หรือ query DB นอก `<Suspense>` จะ error | ครอบ `RoleGuard` ด้วย `<Suspense>` ใน layout ทำให้ทุกหน้าใต้ `/student` และ `/teacher` query ได้เลย |
 | logout แล้วกลับมาหน้า login ปุ่มค้างที่ "กำลังเข้าสู่ระบบ..." (Next.js 16 เก็บ state ของหน้าเดิมไว้) | ล้าง state หลังล็อกอินสำเร็จ |
+
+**งานที่ยังค้าง (ความปลอดภัย)**
+- [ ] สร้าง `BETTER_AUTH_SECRET` ใหม่บน Vercel (ค่าเดิมเคยแสดงในภาพหน้าจอ) แล้ว Redeploy
+- [ ] Reset database password บน Supabase แล้วอัปเดตทั้งใน `.env` และบน Vercel
+- [ ] เปลี่ยน `BETTER_AUTH_SECRET` ใน `.env` บนเครื่องเป็นค่าสุ่ม
+- [ ] จำกัดสิทธิ์ Vercel บน GitHub เป็น *Only select repositories*
+
+**Phase ถัดไปจะปรับความเร็ว:** เปิด cookie cache ของ Better Auth และลดจำนวนรอบที่ query ฐานข้อมูลต่อหน้า
 
 #### 11 ธ.ค. 2569: Phase 0–1
 
@@ -759,7 +776,7 @@ git init && git add . && git commit -m "chore: init project"
 1. เข้า [vercel.com](https://vercel.com) → **Add New → Project** → Import GitHub repo
 2. Framework เลือก **Next.js** (Vercel ตรวจให้อัตโนมัติ)
 3. **Build Command:** ใช้ค่า default (`next build`) ได้ เพราะ `postinstall` รัน `prisma generate` ให้แล้ว
-4. **Environment Variables:** ใส่ให้ครบ 7 ตัว
+4. **Environment Variables:** ใส่ให้ครบ (Phase 2 ใช้ 4 ตัวแรก ส่วนค่า Supabase Storage เพิ่มตอน Phase 4)
 
    | Key | หมายเหตุ |
    |---|---|
@@ -771,8 +788,11 @@ git init && git add . && git commit -m "chore: init project"
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | |
    | `SUPABASE_SERVICE_ROLE_KEY` | **ห้ามใส่ prefix `NEXT_PUBLIC_`** |
 
-5. กด **Deploy** แล้วรอประมาณ 1–3 นาที จะได้ URL `https://<project>.vercel.app`
-6. ตั้งแต่นี้ไป ทุกครั้งที่ `git push` ขึ้น branch `main` ระบบจะ deploy ใหม่ให้อัตโนมัติ ส่วน branch อื่นจะได้ Preview URL
+5. ข้ามส่วน **Optional Integrations** (ไม่ต้องกด Add) แล้วกด **Deploy** รอประมาณ 1–3 นาที
+6. **เช็ก URL จริง** ถ้าชื่อซ้ำกับคนอื่น Vercel จะเติมคำต่อท้าย (เช่น `-five`) ให้แก้ `BETTER_AUTH_URL` ให้ตรง แล้วกด **Redeploy**
+   (Environment Variables อยู่ที่ Settings → Environments → คลิก Production)
+7. **ตั้ง Function Region ให้ใกล้ DB:** Settings → Functions → Function Region = **Singapore (sin1)** แล้วกด Redeploy ถ้าไม่ตั้ง server จะอยู่สหรัฐฯ ทุก query ต้องข้ามทวีป ทำให้เว็บช้ามาก
+8. ตั้งแต่นี้ไป ทุกครั้งที่ `git push` ขึ้น branch `main` ระบบจะ deploy ใหม่ให้อัตโนมัติ ส่วน branch อื่นจะได้ Preview URL
 
 ### 9.3 ตรวจหลัง Deploy (Smoke Test)
 
@@ -795,6 +815,7 @@ git init && git add . && git commit -m "chore: init project"
 | ล็อกอินบน Preview URL ไม่ได้ (Invalid origin) | Better Auth ยอมรับเฉพาะ origin ของ `BETTER_AUTH_URL` ให้ทดสอบบนโดเมน production หรือเพิ่ม `trustedOrigins` |
 | อัปโหลดไฟล์แล้วได้ 400/403 | ชื่อ bucket ผิด หรือ path ที่ส่งไม่ตรงกับตอนสร้าง signed URL |
 | เวลาเพี้ยนไป 7 ชั่วโมง | server บน Vercel ใช้ UTC ต้อง format ด้วย `Asia/Bangkok` ทุกจุดที่แสดงเวลา |
+| เว็บช้ามาก (หลายวินาทีต่อหน้า) | Function Region ของ Vercel อยู่คนละที่กับ DB ให้ตั้งเป็น Singapore (sin1) |
 | เว็บเปิดไม่ได้หลังทิ้งไว้นาน | Supabase free tier จะ pause โปรเจกต์ที่ไม่มีการใช้งาน ให้เข้าไปกด Restore และเช็กก่อนส่งงาน/ช่วงที่บริษัทตรวจ |
 
 ---
