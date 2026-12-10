@@ -1,9 +1,11 @@
 import "server-only";
+import { cache } from "react";
 import { headers } from "next/headers";
 import { auth, type SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import type { AppRole } from "@/lib/routes";
 
-export type AppRole = "STUDENT" | "TEACHER";
+export type { AppRole };
 
 export class ForbiddenError extends Error {
   constructor(message = "FORBIDDEN") {
@@ -12,11 +14,14 @@ export class ForbiddenError extends Error {
   }
 }
 
-/** คืน user ที่ล็อกอินอยู่ หรือ null */
-export async function getCurrentUser(): Promise<SessionUser | null> {
+/**
+ * คืน user ที่ล็อกอินอยู่ หรือ null
+ * ห่อด้วย cache() ของ React: ใน 1 request ถึงเรียกหลายที่ (layout + page) ก็ query DB แค่ครั้งเดียว
+ */
+export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const session = await auth.api.getSession({ headers: await headers() });
   return session?.user ?? null;
-}
+});
 
 /**
  * ใช้ตอนต้นของทุก Server Action

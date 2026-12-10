@@ -19,7 +19,7 @@
 |---|---|---|
 | 0 | สร้างโปรเจกต์ + dependencies | ✅ เสร็จ |
 | 1 | Database schema + migration + seed | ✅ เสร็จ (รันบน Supabase จริงแล้ว) |
-| 2 | หน้าล็อกอิน + แยก role + deploy ครั้งแรก | ⏳ **ทำต่อรอบหน้า** (Better Auth ตั้งค่าแล้ว เหลือหน้า UI + deploy) |
+| 2 | หน้าล็อกอิน + แยก role + deploy ครั้งแรก | ✅ โค้ดเสร็จ · ⏳ **เหลือ deploy ขึ้น Vercel** (ข้อ 9.2) |
 | 3 | อาจารย์จัดการงาน | ⬜ |
 | 4 | นักศึกษาส่งงาน + อัปโหลดไฟล์ | ⬜ |
 | 5 | ให้คะแนน + โน้ต | ⬜ |
@@ -28,6 +28,31 @@
 | 8 | Deploy จริง + ส่งงานขึ้น Drive | ⬜ |
 
 ### 📝 บันทึกการทำงาน
+
+#### 11 ธ.ค. 2569: Phase 2
+
+**เขียนโค้ด**
+- หน้า `/login`: ฟอร์ม email/password แสดงข้อความ error เป็นภาษาไทย และมีปุ่มบัญชีทดลอง (อาจารย์/นักศึกษา) ที่กดแล้วเข้าสู่ระบบได้ทันที
+- `src/proxy.ts` (ชื่อใหม่ของ middleware ใน Next.js 16): ถ้าเข้า `/student` หรือ `/teacher` โดยไม่มี session cookie จะส่งไป `/login?next=...`
+- `RoleGuard` ใน layout ของ `/student` และ `/teacher`: ตรวจ session จริงกับ DB ถ้า role ไม่ตรง จะส่งไปหน้าของ role ตัวเอง
+- หน้า `/` ส่งไปหน้าแรกตาม role
+- `AppShell`: header มีเมนู ชื่อผู้ใช้ ป้าย role และปุ่มออกจากระบบ รองรับมือถือ
+- หน้า `/student`: ข้อมูลนักศึกษา (รหัส ชั้นปี สาขา) และการ์ดแต่ละวิชาแสดงเกรด, %, จำนวนงานแยกตามสถานะ
+- หน้า `/teacher`: วิชาที่สอน จำนวนนักศึกษา จำนวนงาน และงานที่รอให้คะแนน
+- component แบบ shadcn/ui: `button`, `card`, `input`, `label`, `badge` + `components.json` และ theme สี (ใช้ `npx shadcn@latest add <ชื่อ>` เพิ่มตัวอื่นได้เลย)
+- `getCurrentUser()` ใช้ `cache()` ของ React ให้ query session แค่ครั้งเดียวต่อ request
+
+**ผลการทดสอบ**
+- `npm test` 23/23 · `lint` ผ่าน · `build` ผ่าน
+- ทดสอบใน Chromium: ไม่ล็อกอินเข้า `/student` จะถูกส่งไป `/login` · รหัสผิดขึ้นข้อความ "อีเมลหรือรหัสผ่านไม่ถูกต้อง" · ปุ่มบัญชีทดลองเข้าได้ทั้ง 2 role · logout แล้วกลับหน้า login
+- นักศึกษาเปิด `/teacher` จะถูกส่งไป `/student` (และกลับกัน) · cookie ปลอมจะถูกส่งไป `/login`
+- ตัวเลขใน dashboard ตรงกับ seed: ส่งแล้ว 2 · ส่งช้า 1 · ไม่ส่ง 1 · รอส่ง 1 · สอบมีคะแนน 2 · **74.44% = B** · อาจารย์เห็นรอให้คะแนน 1 ชิ้น
+
+**ปัญหาที่เจอและวิธีแก้**
+| ปัญหา | วิธีแก้ |
+|---|---|
+| Next.js 16 เปิด `cacheComponents` ไว้ตั้งแต่ต้น การอ่าน session หรือ query DB นอก `<Suspense>` จะ error | ครอบ `RoleGuard` ด้วย `<Suspense>` ใน layout ทำให้ทุกหน้าใต้ `/student` และ `/teacher` query ได้เลย |
+| logout แล้วกลับมาหน้า login ปุ่มค้างที่ "กำลังเข้าสู่ระบบ..." (Next.js 16 เก็บ state ของหน้าเดิมไว้) | ล้าง state หลังล็อกอินสำเร็จ |
 
 #### 11 ธ.ค. 2569: Phase 0–1
 
@@ -766,6 +791,7 @@ git init && git add . && git commit -m "chore: init project"
 | `prepared statement "s0" already exists` | ใช้ pooler แต่ลืม `pgbouncer=true` |
 | `@prisma/client did not initialize yet` | ลืม `"postinstall": "prisma generate"` |
 | ล็อกอินแล้วเด้งกลับหน้า login | ไม่ได้ตั้ง `BETTER_AUTH_SECRET` หรือ `BETTER_AUTH_URL` ไม่ตรงกับโดเมนจริง |
+| ล็อกอินไม่ได้ ขึ้นว่า "ลองเข้าสู่ระบบบ่อยเกินไป" | Better Auth จำกัดจำนวนครั้งที่ล็อกอิน รอประมาณ 10–60 วินาทีแล้วลองใหม่ |
 | ล็อกอินบน Preview URL ไม่ได้ (Invalid origin) | Better Auth ยอมรับเฉพาะ origin ของ `BETTER_AUTH_URL` ให้ทดสอบบนโดเมน production หรือเพิ่ม `trustedOrigins` |
 | อัปโหลดไฟล์แล้วได้ 400/403 | ชื่อ bucket ผิด หรือ path ที่ส่งไม่ตรงกับตอนสร้าง signed URL |
 | เวลาเพี้ยนไป 7 ชั่วโมง | server บน Vercel ใช้ UTC ต้อง format ด้วย `Asia/Bangkok` ทุกจุดที่แสดงเวลา |
