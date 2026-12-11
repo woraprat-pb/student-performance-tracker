@@ -83,3 +83,40 @@ export function fieldErrorsOf(error: z.ZodError): FormState["fieldErrors"] {
   }
   return out;
 }
+
+// ───────────────────────────── ให้คะแนน ─────────────────────────────
+
+/** คะแนน: ตัวเลข ≥ 0 ทศนิยมได้ไม่เกิน 2 ตำแหน่ง (เทียบกับคะแนนเต็มที่ server อีกครั้ง) */
+export const scoreSchema = z.coerce
+  .number({ error: "คะแนนต้องเป็นตัวเลข" })
+  .min(0, "คะแนนต้องไม่ติดลบ")
+  .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-9, {
+    error: "ทศนิยมได้ไม่เกิน 2 ตำแหน่ง",
+  });
+
+export function parseScore(raw: FormDataEntryValue | null, maxScore: number) {
+  const value = typeof raw === "string" ? raw.trim() : "";
+  if (value === "") return { ok: false as const, error: "กรุณากรอกคะแนน" };
+  const r = scoreSchema.safeParse(value);
+  if (!r.success) return { ok: false as const, error: r.error.issues[0].message };
+  if (r.data > maxScore) return { ok: false as const, error: `คะแนนต้องไม่เกินคะแนนเต็ม (${maxScore})` };
+  return { ok: true as const, score: r.data };
+}
+
+// ───────────────────────────── โน้ต ─────────────────────────────
+
+export const NOTE_MAX = 2000;
+
+export const noteSchema = z
+  .string()
+  .trim()
+  .min(1, "กรุณาพิมพ์ข้อความ")
+  .max(NOTE_MAX, `ข้อความยาวเกิน ${NOTE_MAX.toLocaleString()} ตัวอักษร`);
+
+/** ผลลัพธ์ของฟอร์มเล็กๆ (ให้คะแนน, โน้ต) */
+export type SimpleFormState = {
+  ok?: boolean;
+  message?: string;
+  error?: string;
+  value?: string;
+};

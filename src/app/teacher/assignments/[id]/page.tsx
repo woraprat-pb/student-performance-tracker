@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { AssignmentForm } from "@/components/assignment-form";
 import { DeleteAssignmentButton } from "@/components/delete-assignment-button";
 import { StatusBadge } from "@/components/status-badge";
@@ -106,7 +107,7 @@ export default async function TeacherAssignmentPage({
           {rows.length === 0 ? (
             <p className="text-slate-500">ยังไม่มีนักศึกษาในวิชานี้</p>
           ) : (
-            <table className="w-full min-w-[640px] text-sm">
+            <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b text-left text-slate-500">
                   <th className="py-2 pr-3 font-medium">รหัส</th>
@@ -114,14 +115,22 @@ export default async function TeacherAssignmentPage({
                   <th className="py-2 pr-3 font-medium">สถานะ</th>
                   <th className="py-2 pr-3 font-medium">ส่งเมื่อ</th>
                   <th className="py-2 pr-3 font-medium">งานที่ส่ง</th>
-                  <th className="py-2 text-right font-medium">คะแนน</th>
+                  <th className="py-2 pr-3 text-right font-medium">คะแนน</th>
+                  <th className="py-2" />
                 </tr>
               </thead>
               <tbody>
                 {rows.map(({ student, submission }) => (
                   <tr key={student.id} className="border-b last:border-0">
                     <td className="py-3 pr-3 tabular-nums">{student.studentCode ?? "-"}</td>
-                    <td className="py-3 pr-3">{student.name}</td>
+                    <td className="py-3 pr-3">
+                      <Link
+                        href={`/teacher/assignments/${assignment.id}/students/${student.id}`}
+                        className="hover:text-blue-600"
+                      >
+                        {student.name}
+                      </Link>
+                    </td>
                     <td className="py-3 pr-3">
                       <StatusBadge
                         dueDate={assignment.dueDate}
@@ -152,8 +161,19 @@ export default async function TeacherAssignmentPage({
                       )}
                       {!submission?.filePath && !submission?.textAnswer && <span className="text-slate-400">-</span>}
                     </td>
-                    <td className="py-3 text-right tabular-nums">
+                    <td className="py-3 pr-3 text-right tabular-nums">
                       {submission?.score != null ? `${submission.score} / ${assignment.maxScore}` : "-"}
+                    </td>
+                    <td className="py-3 text-right">
+                      <Link
+                        href={`/teacher/assignments/${assignment.id}/students/${student.id}`}
+                        className={buttonVariants({
+                          size: "sm",
+                          variant: submission?.submittedAt && submission.score == null ? "default" : "outline",
+                        })}
+                      >
+                        {submission?.score != null ? "ดู/แก้คะแนน" : "ให้คะแนน"}
+                      </Link>
                     </td>
                   </tr>
                 ))}

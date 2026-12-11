@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/status-badge";
 import { SubmitForm } from "@/components/submit-form";
+import { NoteThread } from "@/components/note-thread";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/permissions";
 import { daysUntil, formatDateTimeTH } from "@/lib/date";
@@ -25,6 +26,12 @@ export default async function StudentAssignmentPage({ params }: PageProps<"/stud
     },
   });
   if (!assignment) notFound();
+
+  const notes = await prisma.note.findMany({
+    where: { assignmentId: assignment.id, studentId: user.id },
+    orderBy: { createdAt: "asc" },
+    include: { author: { select: { id: true, name: true, role: true } } },
+  });
 
   const sub = assignment.submissions[0];
   const now = new Date();
@@ -143,6 +150,8 @@ export default async function StudentAssignmentPage({ params }: PageProps<"/stud
           </p>
         )
       )}
+
+      <NoteThread notes={notes} assignmentId={assignment.id} viewerId={user.id} viewerRole="STUDENT" />
     </div>
   );
 }
