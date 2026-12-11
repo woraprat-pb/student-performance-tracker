@@ -45,7 +45,7 @@ export function AppShell({
               <p className="text-xs text-slate-500">{user.email}</p>
             </div>
             <Badge variant={user.role === "TEACHER" ? "default" : "secondary"}>
-              {ROLE_LABEL_TH[user.role]}
+              {canApprove ? "ผู้ดูแลระบบ" : ROLE_LABEL_TH[user.role]}
             </Badge>
             <LogoutButton />
           </div>

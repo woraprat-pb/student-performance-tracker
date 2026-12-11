@@ -5,6 +5,7 @@ import { ReviewTeacherButtons } from "@/components/review-teacher-buttons";
 import { prisma } from "@/lib/prisma";
 import { isApprover, requireRole } from "@/lib/permissions";
 import { formatDateTimeTH } from "@/lib/date";
+import { isAdminEmail } from "@/lib/admin";
 
 export const metadata = { title: "อนุมัติอาจารย์ | อาจารย์" };
 
@@ -16,7 +17,7 @@ const STATUS = {
 
 export default async function ApprovalsPage() {
   const user = await requireRole("TEACHER");
-  // บัญชีทดลองเข้าไม่ได้ (รหัสผ่านเปิดเผย ถ้าอนุมัติได้ใครก็อนุมัติตัวเองได้)
+  // เฉพาะผู้ดูแลระบบ (ADMIN_EMAILS) อาจารย์ทั่วไปและบัญชีทดลองได้ 404
   if (!(await isApprover(user.id))) notFound();
 
   const teachers = await prisma.user.findMany({
@@ -24,15 +25,18 @@ export default async function ApprovalsPage() {
     orderBy: [{ approvalStatus: "desc" }, { createdAt: "desc" }],
     select: { id: true, name: true, email: true, approvalStatus: true, createdAt: true },
   });
-  const pending = teachers.filter((t) => t.approvalStatus === "PENDING");
-  const others = teachers.filter((t) => t.approvalStatus !== "PENDING");
+  // ไม่แสดงผู้ดูแลคนอื่น (แก้สถานะผู้ดูแลไม่ได้)
+  const manageable = teachers.filter((t) => !isAdminEmail(t.email));
+  const pending = manageable.filter((t) => t.approvalStatus === "PENDING");
+  const others = manageable.filter((t) => t.approvalStatus !== "PENDING");
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">อนุมัติบัญชีอาจารย์</h1>
         <p className="text-slate-600">
-          ตรวจสอบว่าเป็นอาจารย์จริงก่อนอนุมัติ อาจารย์ที่อนุมัติแล้วจะสร้างวิชา งาน และให้คะแนนได้
+          เฉพาะผู้ดูแลระบบ: ตรวจสอบว่าเป็นอาจารย์จริงก่อนอนุมัติ อาจารย์ที่อนุมัติแล้วจะสร้างวิชา งาน และให้คะแนนได้
+          แต่จะอนุมัติหรือระงับอาจารย์คนอื่นไม่ได้
         </p>
       </div>
 

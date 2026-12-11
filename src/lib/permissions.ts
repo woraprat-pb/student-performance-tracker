@@ -3,6 +3,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { auth, type SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isAdminEmail } from "@/lib/admin";
 import type { AppRole } from "@/lib/routes";
 
 export type { AppRole };
@@ -30,7 +31,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
 export const getAccountFlags = cache(async (userId: string) => {
   return prisma.user.findUnique({
     where: { id: userId },
-    select: { role: true, approvalStatus: true, isDemo: true },
+    select: { role: true, approvalStatus: true, isDemo: true, email: true },
   });
 });
 
@@ -49,10 +50,19 @@ export async function requireRole(role: AppRole): Promise<SessionUser> {
   return user;
 }
 
-/** ผู้อนุมัติอาจารย์: อาจารย์ที่อนุมัติแล้ว และไม่ใช่บัญชีทดลอง (รหัสผ่านบัญชีทดลองเปิดเผย) */
+/**
+ * ผู้ดูแลระบบ (Admin): คนเดียวที่อนุมัติ/ปฏิเสธ/ระงับบัญชีอาจารย์ได้
+ * = บัญชีอาจารย์ที่อีเมลอยู่ใน ADMIN_EMAILS (ตั้งบน Vercel) และไม่ใช่บัญชีทดลอง
+ * อาจารย์ทั่วไปที่ได้รับอนุมัติแล้ว "ไม่มี" สิทธิ์นี้
+ */
 export async function isApprover(userId: string): Promise<boolean> {
   const flags = await getAccountFlags(userId);
-  return flags?.role === "TEACHER" && flags.approvalStatus === "APPROVED" && !flags.isDemo;
+  return (
+    flags?.role === "TEACHER" &&
+    flags.approvalStatus === "APPROVED" &&
+    !flags.isDemo &&
+    isAdminEmail(flags.email)
+  );
 }
 
 export async function requireApprover(): Promise<SessionUser> {

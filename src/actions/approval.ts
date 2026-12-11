@@ -3,15 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { ForbiddenError, requireApprover } from "@/lib/permissions";
+import { isAdminEmail } from "@/lib/admin";
 import type { SimpleFormState } from "@/lib/validations";
 
-/** อนุมัติ / ปฏิเสธ / ย้อนกลับเป็นรออนุมัติ บัญชีอาจารย์ (เฉพาะผู้อนุมัติ) */
+/** อนุมัติ / ปฏิเสธ / ระงับสิทธิ์ บัญชีอาจารย์ (เฉพาะผู้ดูแลระบบใน ADMIN_EMAILS) */
 export async function reviewTeacher(_prev: SimpleFormState, formData: FormData): Promise<SimpleFormState> {
   let approver;
   try {
     approver = await requireApprover();
   } catch (e) {
-    if (e instanceof ForbiddenError) return { error: "คุณไม่มีสิทธิ์อนุมัติอาจารย์" };
+    if (e instanceof ForbiddenError) return { error: "เฉพาะผู้ดูแลระบบเท่านั้นที่อนุมัติหรือระงับสิทธิ์อาจารย์ได้" };
     throw e;
   }
 
@@ -23,9 +24,10 @@ export async function reviewTeacher(_prev: SimpleFormState, formData: FormData):
 
   const target = await prisma.user.findUnique({
     where: { id: userId },
-    select: { role: true, isDemo: true, name: true },
+    select: { role: true, isDemo: true, name: true, email: true },
   });
   if (!target || target.role !== "TEACHER" || target.isDemo) return { error: "ไม่พบบัญชีอาจารย์นี้" };
+  if (isAdminEmail(target.email)) return { error: "แก้สถานะของผู้ดูแลระบบไม่ได้" };
 
   await prisma.user.update({ where: { id: userId }, data: { approvalStatus: status } });
   revalidatePath("/teacher", "layout");

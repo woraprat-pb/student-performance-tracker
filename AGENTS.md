@@ -35,7 +35,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - ไฟล์งาน: อัปโหลดผ่าน `createUploadUrl` → PUT ตรงไปที่ storage → `submitAssignment` และเปิดไฟล์ผ่าน `/api/files/[submissionId]` เท่านั้น ห้ามส่ง URL ของ storage ตรงๆ ไปให้ client
 
 - อาจารย์ต้อง `approvalStatus = APPROVED`: `requireRole("TEACHER")` ตรวจจาก DB ให้แล้ว ห้ามเช็ก role จาก session อย่างเดียวในโค้ดฝั่งอาจารย์
-- อนุมัติอาจารย์ใช้ `requireApprover()` (อาจารย์ที่อนุมัติแล้ว + `isDemo = false`) บัญชีทดลองห้ามอนุมัติเด็ดขาด
+- อนุมัติ/ระงับอาจารย์ใช้ `requireApprover()` = ผู้ดูแลระบบเท่านั้น (อีเมลใน `ADMIN_EMAILS` + อนุมัติแล้ว + `isDemo = false`) อาจารย์ทั่วไปและบัญชีทดลองห้ามเด็ดขาด
 
 ## Business logic
 - สถานะการส่งไม่เก็บใน DB: ใช้ `getSubmissionStatus()` / `getExamStatus()` จาก `src/lib/status.ts`

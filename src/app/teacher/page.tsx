@@ -42,7 +42,7 @@ export default async function TeacherHomePage({ searchParams }: PageProps<"/teac
   });
   const totalWaiting = data.reduce((sum, c) => sum + c.waiting, 0);
 
-  // ผู้อนุมัติเห็นจำนวนอาจารย์ที่รออนุมัติ
+  // ผู้ดูแลระบบเห็นจำนวนอาจารย์ที่รออนุมัติ
   const pendingTeachers = (await isApprover(user.id))
     ? await prisma.user.count({ where: { role: "TEACHER", approvalStatus: "PENDING" } })
     : 0;
