@@ -30,6 +30,9 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 วัน
     updateAge: 60 * 60 * 24, // ต่ออายุทุก 1 วันที่มีการใช้งาน
+    // เก็บข้อมูล session (รวม role) ไว้ใน cookie ที่เซ็นแล้ว 5 นาที
+    // ช่วงนั้นไม่ต้อง query DB ทุกครั้งที่เปลี่ยนหน้า ทำให้เว็บเร็วขึ้นมาก
+    cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   // ให้ Server Action ตั้ง cookie ได้ (ต้องเป็น plugin ตัวสุดท้าย)
   plugins: [nextCookies()],

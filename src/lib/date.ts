@@ -37,3 +37,9 @@ export function dateToBangkokInput(date: Date): string {
 export function daysUntil(due: Date, now: Date = new Date()): number {
   return Math.floor((due.getTime() - now.getTime()) / (24 * 60 * 60 * 1000));
 }
+
+/** ค่าเริ่มต้นของช่องกำหนดส่ง: อีก n วัน เวลา 23:59 น. (เวลาไทย) ในรูปแบบ datetime-local */
+export function defaultDueInput(daysFromNow = 7, now: Date = new Date()): string {
+  const day = new Date(now.getTime() + daysFromNow * 24 * 60 * 60 * 1000);
+  return `${dateToBangkokInput(day).slice(0, 10)}T23:59`;
+}
