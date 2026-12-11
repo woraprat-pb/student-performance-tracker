@@ -29,10 +29,16 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
  * (session เก็บใน cookie cache 5 นาที ถ้าใช้ค่าจาก session อาจารย์ที่เพิ่งได้รับอนุมัติต้องรอ 5 นาที)
  */
 export const getAccountFlags = cache(async (userId: string) => {
-  return prisma.user.findUnique({
+  const flags = await prisma.user.findUnique({
     where: { id: userId },
     select: { role: true, approvalStatus: true, isDemo: true, email: true },
   });
+  // ผู้ดูแลระบบ (ADMIN_EMAILS) ถือว่าอนุมัติแล้วเสมอ ไม่ว่าใน DB จะเป็นสถานะอะไร
+  // (กันกรณีสมัครก่อนตั้ง ADMIN_EMAILS หรือเคยถูกระงับ แล้วไม่มีใครปลดล็อกให้ได้)
+  if (flags && flags.role === "TEACHER" && !flags.isDemo && isAdminEmail(flags.email)) {
+    return { ...flags, approvalStatus: "APPROVED" as const };
+  }
+  return flags;
 });
 
 /**
