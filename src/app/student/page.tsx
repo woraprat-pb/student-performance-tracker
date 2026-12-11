@@ -1,9 +1,11 @@
+import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/permissions";
 import { getExamStatus, getSubmissionStatus } from "@/lib/status";
 import { calcPercent, round2, toLetterGrade } from "@/lib/grade";
+import { daysUntil, formatDateTimeTH } from "@/lib/date";
 
 export const metadata = { title: "ภาพรวม | นักศึกษา" };
 
@@ -57,6 +59,15 @@ export default async function StudentHomePage() {
     return { course, counts, percent };
   });
 
+  // งานที่ยังไม่ส่งและครบกำหนดภายใน 7 วัน
+  const upcoming = enrollments
+    .flatMap(({ course }) => course.assignments.map((a) => ({ ...a, courseCode: course.code })))
+    .filter((a) => {
+      const d = daysUntil(a.dueDate, now);
+      return a.requiresSubmission && !a.submissions[0]?.submittedAt && a.dueDate > now && d <= 7;
+    })
+    .sort((x, y) => x.dueDate.getTime() - y.dueDate.getTime());
+
   return (
     <div className="space-y-6">
       <div>
@@ -78,8 +89,40 @@ export default async function StudentHomePage() {
         </CardContent>
       </Card>
 
+      {upcoming.length > 0 && (
+        <Card className="border-orange-200 bg-orange-50/50">
+          <CardHeader>
+            <CardTitle>⏰ ใกล้ถึงกำหนดส่ง (7 วัน)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y">
+              {upcoming.map((a) => (
+                <li key={a.id}>
+                  <Link
+                    href={`/student/assignments/${a.id}`}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 hover:text-blue-600"
+                  >
+                    <span className="font-medium">
+                      {a.title} <span className="text-sm font-normal text-slate-500">· {a.courseCode}</span>
+                    </span>
+                    <span className="text-sm text-orange-700">
+                      {formatDateTimeTH(a.dueDate)} (อีก {daysUntil(a.dueDate, now)} วัน)
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">วิชาที่ลงทะเบียน</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">วิชาที่ลงทะเบียน</h2>
+          <Link href="/student/assignments" className="text-sm text-blue-600 hover:underline">
+            ดูงานทั้งหมด →
+          </Link>
+        </div>
         {courses.length === 0 && <p className="text-slate-500">ยังไม่ได้ลงทะเบียนวิชาใด</p>}
         <div className="grid gap-4 md:grid-cols-2">
           {courses.map(({ course, counts, percent }) => (

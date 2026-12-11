@@ -106,13 +106,14 @@ export default async function TeacherAssignmentPage({
           {rows.length === 0 ? (
             <p className="text-slate-500">ยังไม่มีนักศึกษาในวิชานี้</p>
           ) : (
-            <table className="w-full min-w-[560px] text-sm">
+            <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-b text-left text-slate-500">
                   <th className="py-2 pr-3 font-medium">รหัส</th>
                   <th className="py-2 pr-3 font-medium">ชื่อ</th>
                   <th className="py-2 pr-3 font-medium">สถานะ</th>
                   <th className="py-2 pr-3 font-medium">ส่งเมื่อ</th>
+                  <th className="py-2 pr-3 font-medium">งานที่ส่ง</th>
                   <th className="py-2 text-right font-medium">คะแนน</th>
                 </tr>
               </thead>
@@ -132,6 +133,24 @@ export default async function TeacherAssignmentPage({
                     </td>
                     <td className="py-3 pr-3 text-slate-600">
                       {submission?.submittedAt ? formatDateTimeTH(submission.submittedAt) : "-"}
+                    </td>
+                    <td className="max-w-64 py-3 pr-3">
+                      {submission?.filePath && (
+                        <a
+                          href={`/api/files/${submission.id}`}
+                          target="_blank"
+                          rel="noopener"
+                          className="block truncate text-blue-600 hover:underline"
+                        >
+                          📎 {submission.fileName ?? "ไฟล์งาน"}
+                        </a>
+                      )}
+                      {submission?.textAnswer && (
+                        <p className="line-clamp-2 text-slate-600" title={submission.textAnswer}>
+                          {submission.textAnswer}
+                        </p>
+                      )}
+                      {!submission?.filePath && !submission?.textAnswer && <span className="text-slate-400">-</span>}
                     </td>
                     <td className="py-3 text-right tabular-nums">
                       {submission?.score != null ? `${submission.score} / ${assignment.maxScore}` : "-"}

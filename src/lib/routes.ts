@@ -23,7 +23,10 @@ export type NavItem = { href: string; label: string };
 
 /** เมนูของแต่ละ role (เพิ่มเมนูเมื่อทำ Phase ถัดไปเสร็จ) */
 export const NAV_ITEMS: Record<AppRole, NavItem[]> = {
-  STUDENT: [{ href: "/student", label: "ภาพรวม" }],
+  STUDENT: [
+    { href: "/student", label: "ภาพรวม" },
+    { href: "/student/assignments", label: "งานของฉัน" },
+  ],
   TEACHER: [
     { href: "/teacher", label: "ภาพรวม" },
     { href: "/teacher/assignments/new", label: "สร้างงาน" },

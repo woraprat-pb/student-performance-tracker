@@ -21,13 +21,42 @@
 | 1 | Database schema + migration + seed | ✅ เสร็จ (รันบน Supabase จริงแล้ว) |
 | 2 | หน้าล็อกอิน + แยก role + deploy ครั้งแรก | ✅ เสร็จ (ขึ้น Vercel แล้ว) |
 | 3 | อาจารย์จัดการงาน | ✅ เสร็จ |
-| 4 | นักศึกษาส่งงาน + อัปโหลดไฟล์ | ⏳ **ทำต่อรอบหน้า** |
-| 5 | ให้คะแนน + โน้ต | ⬜ |
+| 4 | นักศึกษาส่งงาน + อัปโหลดไฟล์ | ✅ โค้ดเสร็จ · ⏳ **เหลือตั้งค่า Supabase Storage + env บน Vercel** (ข้อ 9.1–9.2) |
+| 5 | ให้คะแนน + โน้ต | ⏳ ทำต่อรอบหน้า |
 | 6 | Dashboard | ⬜ |
 | 7 | ทดสอบ + เก็บงาน | ⬜ |
 | 8 | Deploy จริง + ส่งงานขึ้น Drive | ⬜ |
 
 ### 📝 บันทึกการทำงาน
+
+#### 11 ธ.ค. 2569 (บ่าย): Phase 4
+
+**เขียนโค้ด**
+- `src/lib/storage.ts`: ที่เก็บไฟล์ 2 แบบ คือ **Supabase Storage** (production) และ **local** (`.uploads/` สำหรับพัฒนาบนเครื่อง ไม่ต้องตั้งค่าอะไร) ทั้งคู่ใช้ URL ที่มีลายเซ็นและหมดอายุ
+- `src/lib/files.ts`: กฎไฟล์ (PDF/PNG/JPG/DOCX/ZIP ≤ 10 MB) และทำชื่อไฟล์ให้ปลอดภัยโดยเก็บภาษาไทยไว้
+- `src/actions/submission.ts`: `createUploadUrl` + `submitAssignment`
+  - ตรวจว่าลงทะเบียนวิชา, เป็นงานที่ต้องส่ง และยังไม่ถูกให้คะแนน
+  - path ไฟล์ต้องเป็นของงานนี้ + นักศึกษาคนนี้เท่านั้น
+  - เวลาส่งใช้เวลาของ server เสมอ และส่งไฟล์ใหม่ทับจะลบไฟล์เก่าให้
+- `/api/files/[submissionId]`: เปิดไฟล์ได้เฉพาะเจ้าของงานหรืออาจารย์ของวิชา ได้ลิงก์ดาวน์โหลดอายุ 60 วินาที
+- `/api/dev-storage`: จำลอง API ของ Supabase Storage (ใช้เฉพาะ local driver ถ้าใช้ Supabase จะตอบ 404)
+- หน้า `/student/assignments`: งานทั้งหมดพร้อมตัวกรอง (ทั้งหมด / ยังไม่ส่ง / เลยกำหนด / ส่งแล้ว / ส่งช้า / การสอบ)
+- หน้า `/student/assignments/[id]`: รายละเอียดงาน, ผลการประเมิน, งานที่ส่งแล้ว และฟอร์มส่งงาน/ส่งใหม่
+- Dashboard นักศึกษา: เพิ่มกล่อง **"ใกล้ถึงกำหนดส่ง (7 วัน)"** และลิงก์ไปงานทั้งหมด
+- หน้ารายละเอียดงานของอาจารย์: เพิ่มคอลัมน์ **"งานที่ส่ง"** (ลิงก์ไฟล์ + คำตอบ)
+- เปลี่ยนชื่อ env ของ storage เป็น `SUPABASE_URL` / `SUPABASE_SECRET_KEY` / `SUPABASE_BUCKET` ใช้เฉพาะฝั่ง server ไม่ต้องมี key ฝั่ง browser
+
+**ผลการทดสอบ**
+- `npm test` 36/36 (เพิ่ม test ของไฟล์และลายเซ็น storage 8 ข้อ) · `lint` ผ่าน · `build` ผ่าน
+- ทดสอบใน Chromium ผ่าน 22/22 ข้อ: ตัวกรองนับถูก, ส่งว่างหรือไฟล์ .exe ถูกปฏิเสธ, ส่งไฟล์ชื่อภาษาไทยหลังกำหนดได้สถานะ "ส่งช้า", ดาวน์โหลดได้ชื่อไฟล์ถูกต้อง, ส่งใหม่แล้วไฟล์เก่าถูกลบ, งานที่ได้คะแนนแล้วส่งไม่ได้, การสอบไม่มีฟอร์มส่ง, **นักศึกษาคนอื่นเปิดไฟล์ไม่ได้ (404)**, ไม่ล็อกอินถูกส่งไปหน้า login, อาจารย์เห็นคำตอบและดาวน์โหลดไฟล์ได้
+- อัปโหลดด้วยลายเซ็นปลอมได้ 403
+
+**สิ่งที่ต้องทำเอง (ก่อน push ขึ้น Vercel)**
+- [ ] สร้าง bucket `submissions` บน Supabase (ข้อ 9.1)
+- [ ] ใส่ `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_BUCKET` บน Vercel แล้ว Redeploy (ข้อ 9.2) ถ้าไม่ใส่ หน้าส่งงานบน production จะขึ้น "ระบบเก็บไฟล์มีปัญหา"
+
+**ข้อควรรู้**
+- Better Auth จำกัดจำนวนครั้งที่ล็อกอินในเวลาสั้นๆ ถ้าทดสอบสลับบัญชีเร็วๆ อาจล็อกอินไม่ได้ชั่วคราว ให้รอประมาณ 10 วินาที
 
 #### 11 ธ.ค. 2569 (บ่าย): Phase 3
 
@@ -450,7 +479,7 @@ export function calcPercent(items: Item[]): number | null {
 - **ส่งหลังกำหนดได้** แต่จะถูกทำเครื่องหมาย `LATE` ระบบไม่หักคะแนนอัตโนมัติ ให้อาจารย์ตัดสินเอง
 - คะแนนต้องอยู่ในช่วง `0 ≤ score ≤ maxScore` ตรวจด้วย Zod ที่ server
 - ถ้าอาจารย์ลดค่า `maxScore` ให้ต่ำกว่าคะแนนที่ให้ไปแล้ว ระบบจะปฏิเสธการแก้ไข
-- ไฟล์ที่รับ: `.pdf .png .jpg .jpeg .docx` ไม่เกิน 10 MB
+- ไฟล์ที่รับ: `.pdf .png .jpg .jpeg .docx .zip` ไม่เกิน 10 MB (ตรวจทั้งฝั่ง browser และ server)
 
 ---
 
@@ -626,9 +655,10 @@ git init && git add . && git commit -m "chore: init project"
    DIRECT_URL="postgresql://postgres.[ref]:[password]@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
    BETTER_AUTH_SECRET="ข้อความสุ่มอย่างน้อย 32 ตัวอักษร (สร้างด้วยคำสั่งด้านล่าง)"
    BETTER_AUTH_URL="http://localhost:3000"
-   NEXT_PUBLIC_SUPABASE_URL="https://[ref].supabase.co"
-   NEXT_PUBLIC_SUPABASE_ANON_KEY="..."
-   SUPABASE_SERVICE_ROLE_KEY="...ห้ามขึ้น client และห้าม commit..."
+   # Phase 4: ที่เก็บไฟล์ (ไม่ใส่ก็ได้ตอนพัฒนา ระบบจะใช้ .uploads/ บนเครื่องแทน)
+   SUPABASE_URL="https://[ref].supabase.co"
+   SUPABASE_SECRET_KEY="sb_secret_...ห้ามขึ้น client และห้าม commit..."
+   SUPABASE_BUCKET="submissions"
    ```
    สร้าง secret (ใช้ได้ทั้ง Windows และ Mac):
    ```bash
@@ -706,27 +736,19 @@ git init && git add . && git commit -m "chore: init project"
 
 ### Phase 4: ฝั่งนักศึกษาดูและส่งงาน
 
-1. **ตั้งค่า Supabase Storage**
-   - สร้าง bucket ชื่อ `submissions` แบบ **Private**
-   - ไม่ต้องตั้ง RLS policy ให้ anon เพราะทุกการเข้าถึงผ่าน signed URL ที่ server สร้างให้
-2. **`src/lib/supabase-admin.ts`** (ใช้ได้เฉพาะ server)
-   ```ts
-   import "server-only";
-   import { createClient } from "@supabase/supabase-js";
-   export const supabaseAdmin = createClient(
-     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-   );
-   ```
+1. **ตั้งค่า Supabase Storage** (ดูขั้นตอนละเอียดในข้อ 9.1)
+   - สร้าง bucket ชื่อ `submissions` แบบ **Private** จำกัดขนาดไฟล์ 10 MB
+   - ไม่ต้องตั้ง RLS policy เพราะทุกการเข้าถึงผ่าน signed URL ที่ server สร้างให้
+2. **`src/lib/storage.ts`** (server เท่านั้น) มี 2 driver ที่ทำงานเหมือนกัน
+   - `supabase`: ใช้เมื่อมี `SUPABASE_URL` + `SUPABASE_SECRET_KEY`
+   - `local`: เก็บไฟล์ใน `.uploads/` ใช้ตอนพัฒนาบนเครื่องโดยไม่ต้องตั้ง Supabase (`/api/dev-storage` จำลอง API อัปโหลด/ดาวน์โหลด และใช้ลายเซ็น HMAC แบบเดียวกัน)
 3. **Server Actions** ใน `src/actions/submission.ts`
-   - `createUploadUrl(assignmentId, fileName)`: ตรวจสิทธิ์ → ตรวจนามสกุล/ขนาดไฟล์ → `path = ${assignmentId}/${studentId}/${Date.now()}-${safeName}` → `supabaseAdmin.storage.from("submissions").createSignedUploadUrl(path)` → คืน `{ path, token }`
-   - `submitAssignment({ assignmentId, path?, fileName?, textAnswer? })`: ตรวจสิทธิ์อีกครั้ง → เช็กว่ายังไม่ได้คะแนน → `prisma.submission.upsert(...)` โดยตั้ง `submittedAt: new Date()` **(ใช้เวลาของ server เสมอ ห้ามรับเวลามาจาก client)**
-   - `getFileUrl(submissionId)`: ตรวจว่าเป็นเจ้าของหรืออาจารย์ → `createSignedUrl(path, 60)`
-4. **Component `submit-form.tsx`** (Client Component)
-   - เลือกไฟล์ → เรียก `createUploadUrl` → `supabase.storage.from("submissions").uploadToSignedUrl(path, token, file)` (ใช้ anon client) → เรียก `submitAssignment`
-   - แสดง loading และข้อความ error ให้ชัดเจน
-5. **หน้า `/student/assignments`:** ตารางหรือการ์ดของงาน + `StatusBadge` + ตัวกรองสถานะและประเภท (ใช้ query string `?status=LATE` เพื่อให้แชร์ลิงก์ได้)
-6. **หน้า `/student/assignments/[id]`:** รายละเอียดงาน, วันกำหนดส่ง + นับถอยหลัง, ฟอร์มส่งงาน (ซ่อนถ้าได้คะแนนแล้วหรือเป็นการสอบ), คะแนนที่ได้
+   - `createUploadUrl(assignmentId, fileName, size)`: ตรวจสิทธิ์ → ตรวจนามสกุล/ขนาด → `path = {assignmentId}/{studentId}/{timestamp}-{safeName}` → คืน `{ uploadUrl, path }`
+   - `submitAssignment({ assignmentId, textAnswer, file })`: ตรวจสิทธิ์อีกครั้ง → path ต้องขึ้นต้นด้วย `{assignmentId}/{studentId}/` → `upsert` โดย `submittedAt = new Date()` ของ server → ลบไฟล์เก่าถ้าส่งไฟล์ใหม่ทับ
+4. **`/api/files/[submissionId]`:** ตรวจว่าเป็นเจ้าของงานหรืออาจารย์ของวิชา แล้ว redirect ไป URL ดาวน์โหลดอายุ 60 วินาที
+5. **Component `submit-form.tsx`:** เลือกไฟล์ → `createUploadUrl` → `fetch(uploadUrl, { method: "PUT", body: FormData })` (รูปแบบเดียวกับ `uploadToSignedUrl` ของ Supabase จึงไม่ต้องมี key ฝั่ง client) → `submitAssignment`
+6. **หน้า `/student/assignments`:** การ์ดของงาน + `StatusBadge` + ตัวกรองสถานะ (`?status=missing` แชร์ลิงก์ได้)
+7. **หน้า `/student/assignments/[id]`:** รายละเอียดงาน, นับถอยหลัง, งานที่ส่งแล้ว, คะแนน, ฟอร์มส่งงาน (ซ่อนถ้าได้คะแนนแล้วหรือเป็นการสอบ)
 
 **Done เมื่อ:** นักศึกษาส่งงานพร้อมไฟล์ได้ สถานะเปลี่ยนถูกต้อง และอาจารย์เปิดไฟล์ที่ส่งได้
 
@@ -787,8 +809,12 @@ git init && git add . && git commit -m "chore: init project"
 
 > ใช้ Supabase project เดียวกับตอน dev ได้ หรือจะแยก project สำหรับ production ก็ได้ (ดีกว่า)
 
-1. ตรวจว่ามี bucket `submissions` (Private) แล้ว
-2. รัน migration และ seed ไปที่ฐานข้อมูล production จากเครื่องตัวเอง โดยตั้ง env ชี้ไปที่ production ก่อน
+1. **สร้าง Storage bucket:** Supabase → **Storage** → **New bucket**
+   - Name: `submissions` · **Public bucket: ปิด**
+   - เปิด **Restrict file size** = `10 MB` (ไม่ต้องตั้ง Allowed MIME types เพราะ Windows ส่ง zip เป็น MIME ที่ไม่ตรงมาตรฐาน server ตรวจนามสกุลให้แล้ว)
+   - ไม่ต้องสร้าง policy ใดๆ
+2. **เอา key:** Supabase → **Project Settings → API Keys** → แท็บ **Secret keys** → คัดลอก (`sb_secret_...`) และ **Project URL** จากปุ่ม **Connect** หรือ **Data API**
+3. รัน migration และ seed ไปที่ฐานข้อมูล production จากเครื่องตัวเอง โดยตั้ง env ชี้ไปที่ production ก่อน
    ```bash
    npx prisma migrate deploy   # ใช้ migrate deploy เท่านั้น ห้ามใช้ migrate dev กับ production
    npx prisma db seed
@@ -807,9 +833,9 @@ git init && git add . && git commit -m "chore: init project"
    | `DIRECT_URL` | port 5432 |
    | `BETTER_AUTH_SECRET` | สุ่มใหม่ ห้ามใช้ค่าเดียวกับ dev |
    | `BETTER_AUTH_URL` | URL จริงของเว็บ เช่น `https://<your-app>.vercel.app` |
-   | `NEXT_PUBLIC_SUPABASE_URL` | |
-   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | |
-   | `SUPABASE_SERVICE_ROLE_KEY` | **ห้ามใส่ prefix `NEXT_PUBLIC_`** |
+   | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
+   | `SUPABASE_SECRET_KEY` | Secret key (`sb_secret_...`) **ห้ามใส่ prefix `NEXT_PUBLIC_`** |
+   | `SUPABASE_BUCKET` | `submissions` |
 
 5. ข้ามส่วน **Optional Integrations** (ไม่ต้องกด Add) แล้วกด **Deploy** รอประมาณ 1–3 นาที
 6. **เช็ก URL จริง** ถ้าชื่อซ้ำกับคนอื่น Vercel จะเติมคำต่อท้าย (เช่น `-five`) ให้แก้ `BETTER_AUTH_URL` ให้ตรง แล้วกด **Redeploy**
@@ -907,7 +933,7 @@ npm test
 - [ ] นักศึกษาเข้า `/teacher/*` ไม่ได้
 - [ ] นักศึกษาเปลี่ยน id ใน URL เพื่อดูงานคนอื่นไม่ได้
 - [ ] ลิงก์ไฟล์หมดอายุภายใน 60 วินาที
-- [ ] `SUPABASE_SERVICE_ROLE_KEY` ไม่โผล่ใน bundle ฝั่ง client (ค้นในแท็บ DevTools → Sources)
+- [ ] `SUPABASE_SECRET_KEY` ไม่โผล่ใน bundle ฝั่ง client (ค้นในแท็บ DevTools → Sources)
 
 ---
 
