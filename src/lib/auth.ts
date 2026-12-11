@@ -34,6 +34,15 @@ export const auth = betterAuth({
     // ช่วงนั้นไม่ต้อง query DB ทุกครั้งที่เปลี่ยนหน้า ทำให้เว็บเร็วขึ้นมาก
     cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
+  // หา IP จริงของผู้ใช้บน Vercel (x-vercel-forwarded-for เป็น header ที่ Vercel ตั้งเอง ปลอมไม่ได้)
+  // ถ้าหา IP ไม่ได้ Better Auth จะรวมทุกคนเป็นกลุ่มเดียว ทำให้ล็อกอินได้แค่ 3 ครั้ง/10 วินาที "ทั้งเว็บ"
+  advanced: {
+    ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for", "x-forwarded-for"] },
+  },
+  // กันเดารหัสผ่าน แต่ผ่อนให้ผู้ตรวจสลับบัญชีอาจารย์/นักศึกษาได้สะดวก: 10 ครั้ง/นาที ต่อ IP
+  rateLimit: {
+    customRules: { "/sign-in/email": { window: 60, max: 10 } },
+  },
   // ให้ Server Action ตั้ง cookie ได้ (ต้องเป็น plugin ตัวสุดท้าย)
   plugins: [nextCookies()],
 });

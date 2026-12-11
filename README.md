@@ -55,8 +55,11 @@
 - [ ] สร้าง bucket `submissions` บน Supabase (ข้อ 9.1)
 - [ ] ใส่ `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_BUCKET` บน Vercel แล้ว Redeploy (ข้อ 9.2) ถ้าไม่ใส่ หน้าส่งงานบน production จะขึ้น "ระบบเก็บไฟล์มีปัญหา"
 
-**ข้อควรรู้**
-- Better Auth จำกัดจำนวนครั้งที่ล็อกอินในเวลาสั้นๆ ถ้าทดสอบสลับบัญชีเร็วๆ อาจล็อกอินไม่ได้ชั่วคราว ให้รอประมาณ 10 วินาที
+**แก้บั๊กหลัง deploy: ล็อกอินบน Vercel ขึ้น "ลองเข้าสู่ระบบบ่อยเกินไป" ค้าง**
+- สาเหตุ: Better Auth หา IP ของผู้ใช้ไม่เจอ จึงรวมทุกคนเป็นกลุ่มเดียว ทำให้ล็อกอินได้แค่ 3 ครั้งต่อ 10 วินาทีทั้งเว็บ และยิ่งกดซ้ำยิ่งโดนบล็อกนานขึ้น
+- แก้: ให้อ่าน IP จาก header `x-vercel-forwarded-for` (Vercel ตั้งเอง ปลอมไม่ได้) และผ่อนเกณฑ์ล็อกอินเป็น 10 ครั้งต่อนาทีต่อ IP
+- ทดสอบ: IP เดียวกันครั้งที่ 11 ได้ 429 แต่ IP อื่นยังล็อกอินได้ปกติ
+
 
 #### 11 ธ.ค. 2569 (บ่าย): Phase 3
 
@@ -860,7 +863,7 @@ git init && git add . && git commit -m "chore: init project"
 | `prepared statement "s0" already exists` | ใช้ pooler แต่ลืม `pgbouncer=true` |
 | `@prisma/client did not initialize yet` | ลืม `"postinstall": "prisma generate"` |
 | ล็อกอินแล้วเด้งกลับหน้า login | ไม่ได้ตั้ง `BETTER_AUTH_SECRET` หรือ `BETTER_AUTH_URL` ไม่ตรงกับโดเมนจริง |
-| ล็อกอินไม่ได้ ขึ้นว่า "ลองเข้าสู่ระบบบ่อยเกินไป" | Better Auth จำกัดจำนวนครั้งที่ล็อกอิน รอประมาณ 10–60 วินาทีแล้วลองใหม่ |
+| ล็อกอินไม่ได้ ขึ้นว่า "ลองเข้าสู่ระบบบ่อยเกินไป" | จำกัดไว้ 10 ครั้ง/นาที ต่อ IP รอ 1 นาทีแล้วลองใหม่ ถ้าทุกคนโดนพร้อมกัน แปลว่าระบบหา IP ไม่เจอ ให้เช็ก `advanced.ipAddress` ใน `src/lib/auth.ts` |
 | ล็อกอินบน Preview URL ไม่ได้ (Invalid origin) | Better Auth ยอมรับเฉพาะ origin ของ `BETTER_AUTH_URL` ให้ทดสอบบนโดเมน production หรือเพิ่ม `trustedOrigins` |
 | อัปโหลดไฟล์แล้วได้ 400/403 | ชื่อ bucket ผิด หรือ path ที่ส่งไม่ตรงกับตอนสร้าง signed URL |
 | เวลาเพี้ยนไป 7 ชั่วโมง | server บน Vercel ใช้ UTC ต้อง format ด้วย `Asia/Bangkok` ทุกจุดที่แสดงเวลา |
