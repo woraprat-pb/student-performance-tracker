@@ -23,7 +23,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ## Stack (ห้ามเปลี่ยนเวอร์ชันหลักโดยไม่ถาม)
 - Next.js 16 App Router + TypeScript, Tailwind v4, shadcn/ui
 - Prisma **6** (`prisma@6`, `@prisma/client@6`) ห้ามอัปเป็น 7/8 เพราะรูปแบบ config ต่างกัน
-- Better Auth (email/password, `disableSignUp: true`) ห้ามใช้ next-auth / Auth.js
+- Better Auth (email/password, `disableSignUp: true`) ห้ามใช้ next-auth / Auth.js · การสมัครสมาชิกทำผ่าน Server Action `src/actions/auth.ts` เท่านั้น
 - Supabase: PostgreSQL + Storage (bucket `submissions` แบบ private) ตอนพัฒนาบนเครื่องใช้ local driver (`.uploads/`) ได้
 
 ## กฎความปลอดภัย (สำคัญที่สุด)
@@ -33,6 +33,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - ตรวจ input ทุกตัวด้วย Zod ที่ server (`src/lib/validations.ts`)
 - `SUPABASE_SECRET_KEY` ใช้ได้เฉพาะไฟล์ที่มี `import "server-only"` (ตอนนี้คือ `src/lib/storage.ts` ที่เดียว)
 - ไฟล์งาน: อัปโหลดผ่าน `createUploadUrl` → PUT ตรงไปที่ storage → `submitAssignment` และเปิดไฟล์ผ่าน `/api/files/[submissionId]` เท่านั้น ห้ามส่ง URL ของ storage ตรงๆ ไปให้ client
+
+- อาจารย์ต้อง `approvalStatus = APPROVED`: `requireRole("TEACHER")` ตรวจจาก DB ให้แล้ว ห้ามเช็ก role จาก session อย่างเดียวในโค้ดฝั่งอาจารย์
+- อนุมัติอาจารย์ใช้ `requireApprover()` (อาจารย์ที่อนุมัติแล้ว + `isDemo = false`) บัญชีทดลองห้ามอนุมัติเด็ดขาด
 
 ## Business logic
 - สถานะการส่งไม่เก็บใน DB: ใช้ `getSubmissionStatus()` / `getExamStatus()` จาก `src/lib/status.ts`

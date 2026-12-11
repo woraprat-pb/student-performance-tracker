@@ -25,6 +25,8 @@ export const auth = betterAuth({
       studentCode: { type: "string", required: false, input: false },
       yearLevel: { type: "number", required: false, input: false },
       major: { type: "string", required: false, input: false },
+      approvalStatus: { type: "string", required: false, defaultValue: "APPROVED", input: false },
+      isDemo: { type: "boolean", required: false, defaultValue: false, input: false },
     },
   },
   session: {

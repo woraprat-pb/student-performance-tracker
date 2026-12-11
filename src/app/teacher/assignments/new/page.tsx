@@ -40,7 +40,12 @@ export default async function NewAssignmentPage({ searchParams }: PageProps<"/te
         </CardHeader>
         <CardContent>
           {courses.length === 0 ? (
-            <p className="text-slate-500">คุณยังไม่มีวิชาที่สอน</p>
+            <p className="text-slate-500">
+              คุณยังไม่มีวิชาที่สอน{" "}
+              <Link href="/teacher/courses/new" className="text-blue-600 underline">
+                สร้างวิชาก่อน
+              </Link>
+            </p>
           ) : (
             <AssignmentForm
               mode="create"

@@ -24,12 +24,40 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
 });
 
 /**
+ * สถานะอนุมัติ/บัญชีทดลองแบบล่าสุดจาก DB
+ * (session เก็บใน cookie cache 5 นาที ถ้าใช้ค่าจาก session อาจารย์ที่เพิ่งได้รับอนุมัติต้องรอ 5 นาที)
+ */
+export const getAccountFlags = cache(async (userId: string) => {
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true, approvalStatus: true, isDemo: true },
+  });
+});
+
+/**
  * ใช้ตอนต้นของทุก Server Action
  * Server Action ถูกเรียกตรงจากภายนอกได้ จึงต้องตรวจสิทธิ์ที่ server ทุกครั้ง
+ * อาจารย์ต้อง "อนุมัติแล้ว" เท่านั้น อาจารย์ที่รออนุมัติทำอะไรไม่ได้เลย
  */
 export async function requireRole(role: AppRole): Promise<SessionUser> {
   const user = await getCurrentUser();
   if (!user || user.role !== role) throw new ForbiddenError();
+  if (role === "TEACHER") {
+    const flags = await getAccountFlags(user.id);
+    if (flags?.approvalStatus !== "APPROVED") throw new ForbiddenError("TEACHER_NOT_APPROVED");
+  }
+  return user;
+}
+
+/** ผู้อนุมัติอาจารย์: อาจารย์ที่อนุมัติแล้ว และไม่ใช่บัญชีทดลอง (รหัสผ่านบัญชีทดลองเปิดเผย) */
+export async function isApprover(userId: string): Promise<boolean> {
+  const flags = await getAccountFlags(userId);
+  return flags?.role === "TEACHER" && flags.approvalStatus === "APPROVED" && !flags.isDemo;
+}
+
+export async function requireApprover(): Promise<SessionUser> {
+  const user = await requireRole("TEACHER");
+  if (!(await isApprover(user.id))) throw new ForbiddenError("NOT_APPROVER");
   return user;
 }
 

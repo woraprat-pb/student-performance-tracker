@@ -30,5 +30,6 @@ export const NAV_ITEMS: Record<AppRole, NavItem[]> = {
   TEACHER: [
     { href: "/teacher", label: "ภาพรวม" },
     { href: "/teacher/assignments/new", label: "สร้างงาน" },
+    { href: "/teacher/courses/new", label: "สร้างวิชา" },
   ],
 };

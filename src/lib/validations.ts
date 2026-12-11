@@ -120,3 +120,99 @@ export type SimpleFormState = {
   error?: string;
   value?: string;
 };
+
+// ───────────────────────────── สมัครสมาชิก ─────────────────────────────
+
+const baseSignUp = {
+  name: z.string().trim().min(2, "กรุณากรอกชื่อ-นามสกุล").max(100, "ชื่อยาวเกิน 100 ตัวอักษร"),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email({ error: "รูปแบบอีเมลไม่ถูกต้อง" })),
+  password: z
+    .string()
+    .min(8, "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร")
+    .max(128, "รหัสผ่านยาวเกินไป")
+    .regex(/[A-Za-z]/, "รหัสผ่านต้องมีตัวอักษรภาษาอังกฤษ")
+    .regex(/\d/, "รหัสผ่านต้องมีตัวเลข"),
+  confirmPassword: z.string(),
+};
+
+export const signUpSchema = z
+  .discriminatedUnion(
+    "role",
+    [
+      z.object({
+        ...baseSignUp,
+        role: z.literal("STUDENT"),
+        studentCode: z.string().trim().regex(/^\d{8,13}$/, "รหัสนักศึกษาต้องเป็นตัวเลข 8–13 หลัก"),
+        yearLevel: z.coerce
+          .number({ error: "กรุณาเลือกชั้นปี" })
+          .int()
+          .min(1, "กรุณาเลือกชั้นปี")
+          .max(8, "ชั้นปีไม่ถูกต้อง"),
+        major: z.string().trim().min(1, "กรุณากรอกสาขา").max(100, "ชื่อสาขายาวเกินไป"),
+      }),
+      z.object({ ...baseSignUp, role: z.literal("TEACHER") }),
+    ],
+    { error: "กรุณาเลือกประเภทบัญชี" },
+  )
+  .refine((d) => d.password === d.confirmPassword, {
+    path: ["confirmPassword"],
+    error: "รหัสผ่านทั้งสองช่องไม่ตรงกัน",
+  });
+
+export type SignUpField =
+  | "name"
+  | "email"
+  | "password"
+  | "confirmPassword"
+  | "role"
+  | "studentCode"
+  | "yearLevel"
+  | "major";
+
+export type SignUpState = {
+  message?: string;
+  fieldErrors?: Partial<Record<SignUpField, string>>;
+  values?: Partial<Record<SignUpField, string>>;
+};
+
+export function readSignUpForm(formData: FormData) {
+  const get = (k: SignUpField) => {
+    const v = formData.get(k);
+    return typeof v === "string" ? v : "";
+  };
+  return {
+    name: get("name"),
+    email: get("email"),
+    password: get("password"),
+    confirmPassword: get("confirmPassword"),
+    role: get("role"),
+    studentCode: get("studentCode"),
+    yearLevel: get("yearLevel"),
+    major: get("major"),
+  };
+}
+
+// ───────────────────────────── วิชา ─────────────────────────────
+
+export const courseSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9-]{2,20}$/, "รหัสวิชาใช้ได้เฉพาะ A-Z, 0-9 และ - (2–20 ตัว)"),
+  name: z.string().trim().min(1, "กรุณากรอกชื่อวิชา").max(150, "ชื่อวิชายาวเกินไป"),
+  semester: z
+    .string()
+    .trim()
+    .regex(/^[1-3]\/25\d{2}$/, "รูปแบบภาคเรียน เช่น 2/2569"),
+});
+
+export const joinCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9]{6}$/, "รหัสเข้าเรียนต้องเป็นตัวอักษร/ตัวเลข 6 ตัว");

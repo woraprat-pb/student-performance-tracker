@@ -45,8 +45,8 @@ async function upsertUserWithPassword(u: (typeof DEMO_USERS)[number]) {
   const { password, ...profile } = u;
   const user = await prisma.user.upsert({
     where: { email: u.email },
-    update: { ...profile, emailVerified: true },
-    create: { ...profile, emailVerified: true },
+    update: { ...profile, emailVerified: true, isDemo: true, approvalStatus: "APPROVED" },
+    create: { ...profile, emailVerified: true, isDemo: true, approvalStatus: "APPROVED" },
   });
 
   // Better Auth เก็บรหัสผ่านไว้ในตาราง account (providerId = "credential")
@@ -65,14 +65,16 @@ async function upsertUserWithPassword(u: (typeof DEMO_USERS)[number]) {
 async function main() {
   const [teacher, student] = await Promise.all(DEMO_USERS.map(upsertUserWithPassword));
 
-  // ลบวิชา demo เดิม (cascade ลบงาน, การส่ง, โน้ต, enrollment ไปด้วย)
-  await prisma.course.deleteMany({ where: { code: { in: ["CS201", "CS202"] } } });
+  // ลบวิชา demo เดิมของอาจารย์ demo (cascade ลบงาน, การส่ง, โน้ต, enrollment ไปด้วย)
+  // ไม่แตะวิชาของอาจารย์จริงที่สมัครเข้ามา
+  await prisma.course.deleteMany({ where: { teacherId: teacher.id } });
 
   const web = await prisma.course.create({
     data: {
       code: "CS201",
       name: "การพัฒนาเว็บแอปพลิเคชัน",
       semester: "2/2569",
+      joinCode: "DEMO01",
       teacherId: teacher.id,
       enrollments: { create: { studentId: student.id } },
     },
@@ -135,6 +137,7 @@ async function main() {
   console.log("✅ Seed เสร็จแล้ว");
   console.log("   อาจารย์:   teacher@demo.com / Teacher123!");
   console.log("   นักศึกษา:  student@demo.com / Student123!");
+  console.log("   รหัสเข้าเรียนวิชา CS201: DEMO01");
 }
 
 main()

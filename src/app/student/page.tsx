@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { JoinCourseForm } from "@/components/join-course-form";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/permissions";
 import { getExamStatus, getSubmissionStatus } from "@/lib/status";
@@ -10,8 +11,9 @@ import { daysUntil, formatDateTimeTH } from "@/lib/date";
 export const metadata = { title: "ภาพรวม | นักศึกษา" };
 
 // อยู่ใน <Suspense> ของ student/layout.tsx แล้ว จึง query ข้อมูลได้เลย
-export default async function StudentHomePage() {
+export default async function StudentHomePage({ searchParams }: PageProps<"/student">) {
   const user = await requireRole("STUDENT");
+  const { welcome } = await searchParams;
 
   const [profile, enrollments] = await Promise.all([
     prisma.user.findUniqueOrThrow({
@@ -70,6 +72,11 @@ export default async function StudentHomePage() {
 
   return (
     <div className="space-y-6">
+      {welcome && (
+        <p role="status" className="rounded-md bg-green-50 px-4 py-2 text-sm text-green-800">
+          🎉 สมัครสมาชิกเรียบร้อย กรอกรหัสเข้าเรียนจากอาจารย์เพื่อเข้าร่วมวิชาแรกของคุณ
+        </p>
+      )}
       <div>
         <h1 className="text-2xl font-semibold">สวัสดี {profile.name} 👋</h1>
         <p className="text-slate-600">ภาพรวมผลการเรียนของคุณ</p>
@@ -123,7 +130,9 @@ export default async function StudentHomePage() {
             ดูงานทั้งหมด →
           </Link>
         </div>
-        {courses.length === 0 && <p className="text-slate-500">ยังไม่ได้ลงทะเบียนวิชาใด</p>}
+        {courses.length === 0 && (
+          <p className="text-slate-500">ยังไม่ได้เข้าร่วมวิชาใด กรอกรหัสเข้าเรียนด้านล่างเพื่อเริ่มต้น</p>
+        )}
         <div className="grid gap-4 md:grid-cols-2">
           {courses.map(({ course, counts, percent }) => (
             <Card key={course.id}>
@@ -156,6 +165,16 @@ export default async function StudentHomePage() {
           ))}
         </div>
       </section>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>เข้าร่วมวิชาใหม่</CardTitle>
+          <CardDescription>อาจารย์จะให้รหัสเข้าเรียน 6 ตัวของแต่ละวิชา</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <JoinCourseForm />
+        </CardContent>
+      </Card>
     </div>
   );
 }

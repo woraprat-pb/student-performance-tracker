@@ -17,6 +17,13 @@ enum Role {
   TEACHER
 }
 
+/// สถานะบัญชีอาจารย์: สมัครใหม่ = PENDING จนกว่าอาจารย์ที่อนุมัติแล้วจะกดอนุมัติ
+enum ApprovalStatus {
+  APPROVED
+  PENDING
+  REJECTED
+}
+
 enum AssignmentType {
   HOMEWORK
   QUIZ
@@ -37,10 +44,12 @@ model User {
   updatedAt     DateTime @updatedAt
 
   // ฟิลด์เพิ่มเติมของระบบ (ประกาศใน user.additionalFields ของ Better Auth ด้วย)
-  role        Role    @default(STUDENT)
-  studentCode String? @unique
-  yearLevel   Int?
-  major       String?
+  role           Role           @default(STUDENT)
+  approvalStatus ApprovalStatus @default(APPROVED)
+  isDemo         Boolean        @default(false) // บัญชีทดลอง (รหัสผ่านเปิดเผย) ห้ามอนุมัติอาจารย์
+  studentCode    String?        @unique
+  yearLevel      Int?
+  major          String?
 
   sessions        Session[]
   accounts        Account[]
@@ -104,14 +113,16 @@ model Verification {
 
 model Course {
   id          String       @id @default(cuid())
-  code        String       @unique
+  code        String // รหัสวิชา เช่น CS201 (อาจารย์คนละคนใช้รหัสซ้ำได้)
   name        String
   semester    String
+  joinCode    String       @unique // รหัสเข้าเรียนแบบสุ่ม ให้นักศึกษากรอกเพื่อเข้าวิชา
   teacherId   String
   teacher     User         @relation("CourseTeacher", fields: [teacherId], references: [id])
   enrollments Enrollment[]
   assignments Assignment[]
 
+  @@unique([teacherId, code, semester])
   @@map("course")
 }
 

@@ -6,7 +6,18 @@ import { LogoutButton } from "@/components/logout-button";
 
 type ShellUser = { name: string; email: string; role: AppRole };
 
-export function AppShell({ user, children }: { user: ShellUser; children: ReactNode }) {
+export function AppShell({
+  user,
+  canApprove = false,
+  children,
+}: {
+  user: ShellUser;
+  canApprove?: boolean;
+  children: ReactNode;
+}) {
+  const nav = canApprove
+    ? [...NAV_ITEMS[user.role], { href: "/teacher/approvals", label: "อนุมัติอาจารย์" }]
+    : NAV_ITEMS[user.role];
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
@@ -16,8 +27,8 @@ export function AppShell({ user, children }: { user: ShellUser; children: ReactN
             <span className="hidden sm:inline">Performance Tracker</span>
           </Link>
 
-          <nav className="flex items-center gap-1 text-sm">
-            {NAV_ITEMS[user.role].map((item) => (
+          <nav className="flex min-w-0 items-center gap-1 overflow-x-auto text-sm">
+            {nav.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
